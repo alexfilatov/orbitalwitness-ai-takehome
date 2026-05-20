@@ -1,10 +1,10 @@
-import { ChevronLeft, ChevronRight, FileText, Loader2 } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, FileText, Loader2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Document as PDFDocument, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import { getDocumentUrl } from "../lib/api";
-import type { Document } from "../types";
+import type { Citation, Document } from "../types";
 import { Button } from "./ui/button";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -17,10 +17,26 @@ const MAX_WIDTH = 700;
 const DEFAULT_WIDTH = 400;
 
 interface DocumentViewerProps {
-	document: Document | null;
+	documents: Document[];
+	activeId: string | null;
+	onSelectDocument: (id: string) => void;
+	activeCitation: Citation | null;
+	mobileOpen?: boolean;
+	onCloseMobile?: () => void;
 }
 
-export function DocumentViewer({ document }: DocumentViewerProps) {
+function normalize(text: string): string {
+	return text.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+export function DocumentViewer({
+	documents,
+	activeId,
+	onSelectDocument,
+	activeCitation,
+	mobileOpen = false,
+	onCloseMobile,
+}: DocumentViewerProps) {
 	const [numPages, setNumPages] = useState<number>(0);
 	const [currentPage, setCurrentPage] = useState(1);
 	const [pdfLoading, setPdfLoading] = useState(true);
@@ -28,6 +44,41 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
 	const [width, setWidth] = useState(DEFAULT_WIDTH);
 	const [dragging, setDragging] = useState(false);
 	const containerRef = useRef<HTMLDivElement>(null);
+
+	const activeDocument = useMemo(
+		() => documents.find((d) => d.id === activeId) ?? null,
+		[documents, activeId],
+	);
+
+	useEffect(() => {
+		if (activeCitation && activeCitation.document_id === activeId) {
+			setCurrentPage(activeCitation.page);
+		}
+	}, [activeCitation, activeId]);
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reset viewer state whenever the active document changes
+	useEffect(() => {
+		setCurrentPage(1);
+		setNumPages(0);
+		setPdfLoading(true);
+	}, [activeId]);
+
+	const highlightQuote =
+		activeCitation && activeCitation.document_id === activeId
+			? normalize(activeCitation.quote)
+			: null;
+
+	const customTextRenderer = useCallback(
+		({ str }: { str: string }) => {
+			if (!highlightQuote || !str.trim()) return str;
+			const piece = normalize(str);
+			if (piece.length > 2 && highlightQuote.includes(piece)) {
+				return `<mark class="bg-yellow-200">${str}</mark>`;
+			}
+			return str;
+		},
+		[highlightQuote],
+	);
 
 	const handleMouseDown = useCallback(
 		(e: React.MouseEvent) => {
@@ -60,11 +111,15 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
 
 	const pdfPageWidth = width - 48; // account for px-4 padding on each side
 
-	if (!document) {
+	const mobileDrawer = `max-lg:!fixed max-lg:!inset-y-0 max-lg:!right-0 max-lg:!z-40 max-lg:!w-[88vw] max-lg:!max-w-[420px] max-lg:shadow-2xl max-lg:transition-transform max-lg:duration-200 ${
+		mobileOpen ? "max-lg:!translate-x-0" : "max-lg:!translate-x-full"
+	}`;
+
+	if (!activeDocument) {
 		return (
 			<div
 				style={{ width }}
-				className="flex h-full flex-shrink-0 flex-col items-center justify-center border-l border-neutral-200 bg-neutral-50"
+				className={`flex h-full flex-shrink-0 flex-col items-center justify-center border-l border-neutral-200 bg-neutral-50 ${mobileDrawer}`}
 			>
 				<FileText className="mb-3 h-10 w-10 text-neutral-300" />
 				<p className="text-sm text-neutral-400">No document uploaded</p>
@@ -72,15 +127,14 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
 		);
 	}
 
-	const pdfUrl = getDocumentUrl(document.id);
+	const pdfUrl = getDocumentUrl(activeDocument.id);
 
 	return (
 		<div
 			ref={containerRef}
 			style={{ width }}
-			className="relative flex h-full flex-shrink-0 flex-col border-l border-neutral-200 bg-white"
+			className={`relative flex h-full flex-shrink-0 flex-col border-l border-neutral-200 bg-white ${mobileDrawer}`}
 		>
-			{/* Resize handle */}
 			<div
 				className={`absolute top-0 left-0 z-10 h-full w-1.5 cursor-col-resize transition-colors hover:bg-neutral-300 ${
 					dragging ? "bg-neutral-400" : ""
@@ -88,19 +142,42 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
 				onMouseDown={handleMouseDown}
 			/>
 
-			{/* Header */}
-			<div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3">
-				<div className="min-w-0">
-					<p className="truncate text-sm font-medium text-neutral-800">
-						{document.filename}
-					</p>
-					<p className="text-xs text-neutral-400">
-						{document.page_count} page{document.page_count !== 1 ? "s" : ""}
+			<div className="flex items-start gap-2 border-b border-neutral-100 px-4 py-3">
+				<div className="min-w-0 flex-1">
+					{documents.length > 1 ? (
+						<select
+							value={activeDocument.id}
+							onChange={(e) => onSelectDocument(e.target.value)}
+							className="w-full truncate rounded-md border border-neutral-200 bg-white px-2 py-1 text-sm font-medium text-neutral-800"
+						>
+							{documents.map((d) => (
+								<option key={d.id} value={d.id}>
+									{d.filename}
+								</option>
+							))}
+						</select>
+					) : (
+						<p className="truncate text-sm font-medium text-neutral-800">
+							{activeDocument.filename}
+						</p>
+					)}
+					<p className="mt-0.5 text-xs text-neutral-400">
+						{activeDocument.page_count} page
+						{activeDocument.page_count !== 1 ? "s" : ""}
 					</p>
 				</div>
+				{onCloseMobile && (
+					<button
+						type="button"
+						aria-label="Close document"
+						className="rounded-md p-1 text-neutral-400 hover:bg-neutral-100 lg:hidden"
+						onClick={onCloseMobile}
+					>
+						<X className="h-4 w-4" />
+					</button>
+				)}
 			</div>
 
-			{/* PDF content */}
 			<div className="flex-1 overflow-y-auto p-4">
 				{pdfError && (
 					<div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
@@ -109,6 +186,7 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
 				)}
 
 				<PDFDocument
+					key={activeDocument.id}
 					file={pdfUrl}
 					onLoadSuccess={({ numPages: pages }) => {
 						setNumPages(pages);
@@ -129,6 +207,7 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
 						<Page
 							pageNumber={currentPage}
 							width={pdfPageWidth}
+							customTextRenderer={customTextRenderer}
 							loading={
 								<div className="flex items-center justify-center py-12">
 									<Loader2 className="h-5 w-5 animate-spin text-neutral-300" />
@@ -139,7 +218,6 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
 				</PDFDocument>
 			</div>
 
-			{/* Page navigation */}
 			{numPages > 0 && (
 				<div className="flex items-center justify-center gap-3 border-t border-neutral-100 px-4 py-2.5">
 					<Button

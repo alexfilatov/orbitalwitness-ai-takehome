@@ -1,6 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { MessageSquarePlus, Trash2 } from "lucide-react";
-import { useState } from "react";
 import { relativeTime } from "../lib/utils";
 import type { Conversation } from "../types";
 import { Button } from "./ui/button";
@@ -13,6 +12,7 @@ interface ChatSidebarProps {
 	onSelect: (id: string) => void;
 	onCreate: () => void;
 	onDelete: (id: string) => void;
+	mobileOpen?: boolean;
 }
 
 export function ChatSidebar({
@@ -22,11 +22,14 @@ export function ChatSidebar({
 	onSelect,
 	onCreate,
 	onDelete,
+	mobileOpen = false,
 }: ChatSidebarProps) {
-	const [hoveredId, setHoveredId] = useState<string | null>(null);
-
 	return (
-		<div className="flex h-full w-[250px] flex-shrink-0 flex-col border-r border-neutral-200 bg-white">
+		<div
+			className={`flex h-full w-[250px] flex-shrink-0 flex-col border-r border-neutral-200 bg-white max-lg:!fixed max-lg:!inset-y-0 max-lg:!left-0 max-lg:!z-40 max-lg:shadow-2xl max-lg:transition-transform max-lg:duration-200 ${
+				mobileOpen ? "max-lg:!translate-x-0" : "max-lg:!-translate-x-full"
+			}`}
+		>
 			<div className="flex items-center justify-between border-b border-neutral-100 p-3">
 				<span className="text-sm font-semibold text-neutral-700">Chats</span>
 				<Button variant="ghost" size="icon" onClick={onCreate} title="New chat">
@@ -61,17 +64,16 @@ export function ChatSidebar({
 								animate={{ opacity: 1, height: "auto" }}
 								exit={{ opacity: 0, height: 0 }}
 								transition={{ duration: 0.15 }}
+								className="group relative"
 							>
 								<button
 									type="button"
-									className={`group flex w-full items-center rounded-lg px-3 py-2.5 text-left transition-colors ${
+									className={`flex w-full items-center rounded-lg py-2.5 pr-9 pl-3 text-left transition-colors ${
 										selectedId === conversation.id
 											? "bg-neutral-100"
 											: "hover:bg-neutral-50"
 									}`}
 									onClick={() => onSelect(conversation.id)}
-									onMouseEnter={() => setHoveredId(conversation.id)}
-									onMouseLeave={() => setHoveredId(null)}
 								>
 									<div className="min-w-0 flex-1 overflow-hidden">
 										<p className="truncate text-sm font-medium text-neutral-800">
@@ -81,22 +83,18 @@ export function ChatSidebar({
 											{relativeTime(conversation.updated_at)}
 										</p>
 									</div>
-
-									<div className="ml-2 w-6 flex-shrink-0">
-										{hoveredId === conversation.id && (
-											<button
-												type="button"
-												className="rounded p-1 text-neutral-400 hover:bg-neutral-200 hover:text-red-500"
-												onClick={(e) => {
-													e.stopPropagation();
-													onDelete(conversation.id);
-												}}
-												title="Delete conversation"
-											>
-												<Trash2 className="h-3.5 w-3.5" />
-											</button>
-										)}
-									</div>
+								</button>
+								<button
+									type="button"
+									aria-label="Delete conversation"
+									title="Delete conversation"
+									className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-neutral-400 opacity-0 transition-opacity hover:bg-neutral-200 hover:text-red-500 focus:opacity-100 group-hover:opacity-100"
+									onClick={(e) => {
+										e.stopPropagation();
+										onDelete(conversation.id);
+									}}
+								>
+									<Trash2 className="h-3.5 w-3.5" />
 								</button>
 							</motion.div>
 						))}

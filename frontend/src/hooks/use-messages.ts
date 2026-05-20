@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "../lib/api";
-import type { Message } from "../types";
+import type { Citation, Message } from "../types";
 
 export function useMessages(conversationId: string | null) {
 	const [messages, setMessages] = useState<Message[]>([]);
@@ -46,6 +46,7 @@ export function useMessages(conversationId: string | null) {
 				role: "user",
 				content,
 				sources_cited: 0,
+				citations: [],
 				created_at: new Date().toISOString(),
 			};
 
@@ -64,6 +65,7 @@ export function useMessages(conversationId: string | null) {
 				const reader = response.body.getReader();
 				const decoder = new TextDecoder();
 				let accumulated = "";
+				let citations: Citation[] = [];
 				let buffer = "";
 
 				while (true) {
@@ -88,6 +90,7 @@ export function useMessages(conversationId: string | null) {
 								content?: string;
 								delta?: string;
 								message?: Message;
+								citations?: Citation[];
 							};
 
 							if (parsed.type === "delta" && parsed.delta) {
@@ -100,6 +103,9 @@ export function useMessages(conversationId: string | null) {
 								// Final message from server
 								setMessages((prev) => [...prev, parsed.message as Message]);
 								accumulated = "";
+							} else if (parsed.type === "citations") {
+								citations =
+									(parsed as { citations?: Citation[] }).citations ?? [];
 							} else if (parsed.content && !parsed.type) {
 								// Fallback: plain content field
 								accumulated += parsed.content;
@@ -119,7 +125,8 @@ export function useMessages(conversationId: string | null) {
 						conversation_id: conversationId,
 						role: "assistant",
 						content: accumulated,
-						sources_cited: 0,
+						sources_cited: citations.length,
+						citations,
 						created_at: new Date().toISOString(),
 					};
 					setMessages((prev) => [...prev, assistantMessage]);

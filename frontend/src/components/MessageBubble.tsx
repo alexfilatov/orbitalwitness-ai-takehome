@@ -1,14 +1,18 @@
 import { motion } from "framer-motion";
-import { Bot } from "lucide-react";
+import { Bot, FileText } from "lucide-react";
 import { Streamdown } from "streamdown";
 import "streamdown/styles.css";
-import type { Message } from "../types";
+import type { Citation, Message } from "../types";
 
 interface MessageBubbleProps {
 	message: Message;
+	onCitationClick?: (citation: Citation) => void;
 }
 
-export function MessageBubble({ message }: MessageBubbleProps) {
+export function MessageBubble({
+	message,
+	onCitationClick,
+}: MessageBubbleProps) {
 	if (message.role === "system") {
 		return (
 			<motion.div
@@ -54,11 +58,22 @@ export function MessageBubble({ message }: MessageBubbleProps) {
 				<div className="prose">
 					<Streamdown>{message.content}</Streamdown>
 				</div>
-				{message.sources_cited > 0 && (
-					<p className="mt-1.5 text-xs text-neutral-400">
-						{message.sources_cited} source
-						{message.sources_cited !== 1 ? "s" : ""} cited
-					</p>
+				{message.citations && message.citations.length > 0 && (
+					<div className="mt-2 flex flex-wrap gap-1.5">
+						{message.citations.map((c, i) => (
+							<button
+								type="button"
+								key={`${c.chunk_id}-${i}`}
+								onClick={() => onCitationClick?.(c)}
+								title={c.quote}
+								className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs text-neutral-600 transition-colors hover:border-neutral-300 hover:bg-neutral-100"
+							>
+								<FileText className="h-3 w-3" />
+								<span className="max-w-[180px] truncate">{c.document}</span>
+								<span className="text-neutral-400">p.{c.page}</span>
+							</button>
+						))}
+					</div>
 				)}
 			</div>
 		</motion.div>

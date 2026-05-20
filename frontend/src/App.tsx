@@ -1,11 +1,13 @@
-import { useCallback } from "react";
+import { FileText, Menu } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { ChatSidebar } from "./components/ChatSidebar";
 import { ChatWindow } from "./components/ChatWindow";
 import { DocumentViewer } from "./components/DocumentViewer";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { useConversations } from "./hooks/use-conversations";
-import { useDocument } from "./hooks/use-document";
+import { useDocuments } from "./hooks/use-document";
 import { useMessages } from "./hooks/use-messages";
+import type { Citation } from "./types";
 
 export default function App() {
 	const {
@@ -28,10 +30,24 @@ export default function App() {
 	} = useMessages(selectedId);
 
 	const {
-		document,
+		documents,
+		activeId,
+		setActiveId,
 		upload,
-		refresh: refreshDocument,
-	} = useDocument(selectedId);
+		refresh: refreshDocuments,
+	} = useDocuments(selectedId);
+
+	const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
+	const [navOpen, setNavOpen] = useState(false);
+	const [docOpen, setDocOpen] = useState(false);
+
+	// Reset transient view state when switching conversations.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reset only on conversation change
+	useEffect(() => {
+		setActiveCitation(null);
+		setNavOpen(false);
+		setDocOpen(false);
+	}, [selectedId]);
 
 	const handleSend = useCallback(
 		async (content: string) => {
@@ -45,42 +61,115 @@ export default function App() {
 		async (file: File) => {
 			const doc = await upload(file);
 			if (doc) {
-				refreshDocument();
+				refreshDocuments();
 				refreshConversations();
 			}
 		},
-		[upload, refreshDocument, refreshConversations],
+		[upload, refreshDocuments, refreshConversations],
 	);
 
 	const handleCreate = useCallback(async () => {
 		await create();
+		setNavOpen(false);
 	}, [create]);
+
+	const handleSelect = useCallback(
+		(id: string) => {
+			select(id);
+			setNavOpen(false);
+		},
+		[select],
+	);
+
+	const handleCitationClick = useCallback(
+		(citation: Citation) => {
+			setActiveId(citation.document_id);
+			setActiveCitation(citation);
+			setDocOpen(true);
+		},
+		[setActiveId],
+	);
+
+	const activeConversation = conversations.find((c) => c.id === selectedId);
 
 	return (
 		<TooltipProvider delayDuration={200}>
 			<div className="flex h-screen bg-neutral-50">
+				{navOpen && (
+					<button
+						type="button"
+						aria-label="Close menu"
+						className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+						onClick={() => setNavOpen(false)}
+					/>
+				)}
+
 				<ChatSidebar
 					conversations={conversations}
 					selectedId={selectedId}
 					loading={conversationsLoading}
-					onSelect={select}
+					onSelect={handleSelect}
 					onCreate={handleCreate}
 					onDelete={remove}
+					mobileOpen={navOpen}
 				/>
 
-				<ChatWindow
-					messages={messages}
-					loading={messagesLoading}
-					error={messagesError}
-					streaming={streaming}
-					streamingContent={streamingContent}
-					hasDocument={!!document}
-					conversationId={selectedId}
-					onSend={handleSend}
-					onUpload={handleUpload}
-				/>
+				<div className="flex min-h-0 min-w-0 flex-1 flex-col">
+					<div className="flex items-center gap-2 border-b border-neutral-200 bg-white p-2 lg:hidden">
+						<button
+							type="button"
+							aria-label="Open conversations"
+							className="rounded-md p-2 text-neutral-700 hover:bg-neutral-100"
+							onClick={() => setNavOpen(true)}
+						>
+							<Menu className="h-5 w-5" />
+						</button>
+						<span className="min-w-0 flex-1 truncate text-sm font-medium text-neutral-800">
+							{activeConversation?.title ?? "Orbital"}
+						</span>
+						{documents.length > 0 && (
+							<button
+								type="button"
+								className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-neutral-600 hover:bg-neutral-100"
+								onClick={() => setDocOpen(true)}
+							>
+								<FileText className="h-4 w-4" />
+								Document
+							</button>
+						)}
+					</div>
 
-				<DocumentViewer document={document} />
+					<ChatWindow
+						messages={messages}
+						loading={messagesLoading}
+						error={messagesError}
+						streaming={streaming}
+						streamingContent={streamingContent}
+						hasDocument={documents.length > 0}
+						conversationId={selectedId}
+						onSend={handleSend}
+						onUpload={handleUpload}
+						onCitationClick={handleCitationClick}
+					/>
+				</div>
+
+				{docOpen && (
+					<button
+						type="button"
+						aria-label="Close document"
+						className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+						onClick={() => setDocOpen(false)}
+					/>
+				)}
+
+				<DocumentViewer
+					documents={documents}
+					activeId={activeId}
+					onSelectDocument={setActiveId}
+					activeCitation={activeCitation}
+					mobileOpen={docOpen}
+					onCloseMobile={() => setDocOpen(false)}
+				/>
 			</div>
 		</TooltipProvider>
 	);

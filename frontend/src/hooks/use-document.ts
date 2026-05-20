@@ -2,26 +2,30 @@ import { useCallback, useEffect, useState } from "react";
 import * as api from "../lib/api";
 import type { Document } from "../types";
 
-export function useDocument(conversationId: string | null) {
-	const [document, setDocument] = useState<Document | null>(null);
+export function useDocuments(conversationId: string | null) {
+	const [documents, setDocuments] = useState<Document[]>([]);
+	const [activeId, setActiveId] = useState<string | null>(null);
 	const [uploading, setUploading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
 	const refresh = useCallback(async () => {
 		if (!conversationId) {
-			setDocument(null);
+			setDocuments([]);
+			setActiveId(null);
 			return;
 		}
 		try {
 			setError(null);
 			const detail = await api.fetchConversation(conversationId);
-			setDocument(detail.document ?? null);
+			setDocuments(detail.documents ?? []);
+			setActiveId((prev) => prev ?? detail.documents?.[0]?.id ?? null);
 		} catch (err) {
-			setError(err instanceof Error ? err.message : "Failed to load document");
+			setError(err instanceof Error ? err.message : "Failed to load documents");
 		}
 	}, [conversationId]);
 
 	useEffect(() => {
+		setActiveId(null);
 		refresh();
 	}, [refresh]);
 
@@ -32,7 +36,8 @@ export function useDocument(conversationId: string | null) {
 				setUploading(true);
 				setError(null);
 				const doc = await api.uploadDocument(conversationId, file);
-				setDocument(doc);
+				setDocuments((prev) => [...prev, doc]);
+				setActiveId((prev) => prev ?? doc.id);
 				return doc;
 			} catch (err) {
 				setError(
@@ -47,7 +52,9 @@ export function useDocument(conversationId: string | null) {
 	);
 
 	return {
-		document,
+		documents,
+		activeId,
+		setActiveId,
 		uploading,
 		error,
 		upload,
