@@ -114,3 +114,7 @@ add-dep package:
 # Install a new frontend dependency
 add-dep-frontend package:
     docker compose exec frontend npm install {{package}}
+
+# Run the grounding smoke test over the synthetic docs
+eval:
+    docker compose exec backend uv run python -m takehome.eval.golden
