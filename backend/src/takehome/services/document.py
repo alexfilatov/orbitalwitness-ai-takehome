@@ -2,15 +2,19 @@ from __future__ import annotations
 
 import os
 import uuid
+from typing import cast
 
-import fitz  # PyMuPDF
+import fitz  # PyMuPDF  # type: ignore[import-untyped]  # no stubs shipped
 import structlog
 from fastapi import UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from takehome.config import settings
-from takehome.db.models import Document
+from takehome.db.models import Chunk, Document
+from takehome.services.chunking import Line, pack_lines_into_chunks
+from takehome.services.embeddings import get_embedding_provider
+from takehome.services.ocr import ocr_textpage, page_needs_ocr
 
 logger = structlog.get_logger()
 
@@ -23,13 +27,8 @@ async def upload_document(
     Validates the file is a PDF, saves it to disk, extracts text using PyMuPDF,
     and stores metadata in the database.
 
-    Raises ValueError if the conversation already has a document or the file is not a PDF.
+    Raises ValueError if the file is not a PDF.
     """
-    # Check if conversation already has a document
-    existing = await get_document_for_conversation(session, conversation_id)
-    if existing is not None:
-        raise ValueError("Conversation already has a document. Only one document per conversation is allowed.")
-
     # Validate file type
     if file.content_type not in ("application/pdf", "application/x-pdf"):
         filename = file.filename or ""
@@ -68,7 +67,7 @@ async def upload_document(
         pages: list[str] = []
         for page_num in range(page_count):
             page = doc[page_num]
-            text = page.get_text()  # type: ignore[union-attr]
+            text = cast(str, page.get_text())  # type: ignore[reportUnknownMemberType]  # fitz untyped
             if text.strip():
                 pages.append(f"--- Page {page_num + 1} ---\n{text}")
         extracted_text = "\n\n".join(pages)
@@ -95,7 +94,62 @@ async def upload_document(
     session.add(document)
     await session.commit()
     await session.refresh(document)
+
+    # Chunk + embed for retrieval. Re-open the PDF (the earlier handle is closed).
+    try:
+        with fitz.open(file_path) as doc:
+            n = await ingest_chunks(session, document, doc)
+        logger.info("Ingested chunks", document_id=document.id, chunk_count=n)
+    except Exception:
+        logger.exception("Failed to ingest chunks", document_id=document.id)
+
     return document
+
+
+def _extract_lines(doc: fitz.Document) -> list[Line]:
+    """Pull text lines with page numbers from a PDF, OCR-ing scanned pages."""
+    lines: list[Line] = []
+    for page_index in range(len(doc)):
+        page = doc[page_index]
+        textpage = None
+        if settings.ocr_enabled and page_needs_ocr(page):
+            try:
+                textpage = ocr_textpage(page)
+                logger.info("OCR applied to page", page=page_index + 1)
+            except Exception:
+                logger.exception("OCR failed for page", page=page_index + 1)
+                textpage = None
+        data = page.get_text("dict", textpage=textpage)  # type: ignore[union-attr]
+        for block in data.get("blocks", []):
+            for line in block.get("lines", []):
+                text = "".join(span.get("text", "") for span in line.get("spans", [])).strip()
+                if text:
+                    lines.append(Line(page_number=page_index + 1, text=text))
+    return lines
+
+
+async def ingest_chunks(session: AsyncSession, document: Document, doc: fitz.Document) -> int:
+    """Chunk, embed, and persist passages for a document. Returns chunk count."""
+    lines = _extract_lines(doc)
+    chunks = pack_lines_into_chunks(
+        lines, settings.chunk_target_chars, settings.chunk_overlap_lines
+    )
+    if not chunks:
+        return 0
+    embeddings = get_embedding_provider().embed_documents([c.text for c in chunks])
+    for i, (chunk, vector) in enumerate(zip(chunks, embeddings, strict=False)):
+        session.add(
+            Chunk(
+                document_id=document.id,
+                conversation_id=document.conversation_id,
+                chunk_index=i,
+                page_number=chunk.page_number,
+                text=chunk.text,
+                embedding=vector,
+            )
+        )
+    await session.commit()
+    return len(chunks)
 
 
 async def get_document(session: AsyncSession, document_id: str) -> Document | None:
