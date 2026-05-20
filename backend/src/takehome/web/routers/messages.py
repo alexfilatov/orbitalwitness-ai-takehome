@@ -14,8 +14,8 @@ from starlette.responses import StreamingResponse
 from takehome.db.models import Message
 from takehome.db.session import get_session
 from takehome.services.conversation import get_conversation, update_conversation
-from takehome.services.document import get_document_for_conversation
-from takehome.services.llm import chat_with_document, count_sources_cited, generate_title
+from takehome.services.llm import generate_title
+from takehome.services.qa import answer_question
 
 logger = structlog.get_logger()
 
@@ -33,6 +33,7 @@ class MessageOut(BaseModel):
     role: str
     content: str
     sources_cited: int
+    citations: list[dict[str, object]] = []
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -76,6 +77,7 @@ async def list_messages(
             role=m.role,
             content=m.content,
             sources_cited=m.sources_cited,
+            citations=m.citations,
             created_at=m.created_at,
         )
         for m in messages
@@ -106,10 +108,6 @@ async def send_message(
 
     logger.info("User message saved", conversation_id=conversation_id, message_id=user_message.id)
 
-    # Load document text for the conversation
-    document = await get_document_for_conversation(session, conversation_id)
-    document_text: str | None = document.extracted_text if document else None
-
     # Load conversation history (exclude the message we just saved, it will be the user_message param)
     stmt = (
         select(Message)
@@ -129,88 +127,57 @@ async def send_message(
     is_first_message = user_msg_count == 0
 
     async def event_stream() -> AsyncIterator[str]:
-        """Generate SSE events with the streamed LLM response."""
-        full_response = ""
-
-        try:
-            async for chunk in chat_with_document(
-                user_message=body.content,
-                document_text=document_text,
-                conversation_history=conversation_history,
-            ):
-                full_response += chunk
-                event_data = json.dumps({"type": "content", "content": chunk})
-                yield f"data: {event_data}\n\n"
-
-        except Exception:
-            logger.exception(
-                "Error during LLM streaming",
-                conversation_id=conversation_id,
-            )
-            error_msg = "I'm sorry, an error occurred while generating a response. Please try again."
-            full_response = error_msg
-            event_data = json.dumps({"type": "content", "content": error_msg})
-            yield f"data: {event_data}\n\n"
-
-        # Count sources cited in the full response
-        sources = count_sources_cited(full_response)
-
-        # Save the assistant message to the database.
-        # We need a fresh session since the outer one may have been closed.
+        """Generate SSE events with the agentic answer and verified citations."""
         from takehome.db.session import async_session as session_factory
+
+        # Build a short plain-text history for the agent.
+        history = "\n".join(
+            f"{m['role'].capitalize()}: {m['content']}" for m in conversation_history
+        )
+
+        answer = ""
+        citations: list[dict[str, object]] = []
+        try:
+            async with session_factory() as work_session:
+                answer, citations = await answer_question(
+                    work_session, conversation_id, body.content, history
+                )
+        except Exception:
+            logger.exception("Error answering question", conversation_id=conversation_id)
+            answer = "I'm sorry, an error occurred while generating a response. Please try again."
+
+        # Stream the answer text in word groups so the UI still animates.
+        words = answer.split(" ")
+        for i in range(0, len(words), 6):
+            piece = " ".join(words[i : i + 6])
+            if i + 6 < len(words):
+                piece += " "
+            yield f"data: {json.dumps({'type': 'content', 'content': piece})}\n\n"
+
+        # Emit verified citations.
+        yield f"data: {json.dumps({'type': 'citations', 'citations': citations})}\n\n"
 
         async with session_factory() as save_session:
             assistant_message = Message(
                 conversation_id=conversation_id,
                 role="assistant",
-                content=full_response,
-                sources_cited=sources,
+                content=answer,
+                sources_cited=len(citations),
+                citations=citations,
             )
             save_session.add(assistant_message)
             await save_session.commit()
             await save_session.refresh(assistant_message)
 
-            # Auto-generate title from first user message
             if is_first_message:
                 try:
                     title = await generate_title(body.content)
                     await update_conversation(save_session, conversation_id, title)
-                    logger.info(
-                        "Auto-generated conversation title",
-                        conversation_id=conversation_id,
-                        title=title,
-                    )
                 except Exception:
-                    logger.exception(
-                        "Failed to generate title",
-                        conversation_id=conversation_id,
-                    )
+                    logger.exception("Failed to generate title", conversation_id=conversation_id)
 
-            # Send the final message event with the complete assistant message
-            message_data = json.dumps(
-                {
-                    "type": "message",
-                    "message": {
-                        "id": assistant_message.id,
-                        "conversation_id": assistant_message.conversation_id,
-                        "role": assistant_message.role,
-                        "content": assistant_message.content,
-                        "sources_cited": assistant_message.sources_cited,
-                        "created_at": assistant_message.created_at.isoformat(),
-                    },
-                }
-            )
-            yield f"data: {message_data}\n\n"
-
-            # Send the done signal
-            done_data = json.dumps(
-                {
-                    "type": "done",
-                    "sources_cited": sources,
-                    "message_id": assistant_message.id,
-                }
-            )
-            yield f"data: {done_data}\n\n"
+            yield f"data: {json.dumps({'type': 'message', 'message': {'id': assistant_message.id, 'conversation_id': assistant_message.conversation_id, 'role': assistant_message.role, 'content': assistant_message.content, 'sources_cited': assistant_message.sources_cited, 'citations': assistant_message.citations, 'created_at': assistant_message.created_at.isoformat()}})}\n\n"
+            yield f"data: {json.dumps({'type': 'done', 'sources_cited': len(citations), 'message_id': assistant_message.id})}\n\n"
 
     return StreamingResponse(
         event_stream(),
