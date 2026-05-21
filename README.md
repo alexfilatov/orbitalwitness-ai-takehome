@@ -8,6 +8,38 @@ The app works, but it has limitations. Your job is to extend it.
 
 ---
 
+## What's new
+
+This submission extends the baseline into an agentic, multi-document RAG system
+with verifiable citations. See `APPROACH.md` for the design rationale.
+
+- **Multi-document agentic RAG** — a PydanticAI agent drives its own
+  `search_documents` queries across every document in a conversation, decomposing
+  cross-document and temporal questions instead of relying on a single top-k pull.
+- **Verifiable click-to-source citations** — every answer cites verbatim quotes
+  that are verified against their source chunk; unverifiable citations are
+  dropped. Citations resolve to (document, page) and render as clickable chips
+  that jump the viewer to the page and highlight the quoted text.
+- **Hybrid retrieval** — dense (pgvector cosine) + keyword (Postgres full-text)
+  fused with Reciprocal Rank Fusion.
+- **Temporal cross-document reasoning** — the agent is given the current date and
+  amendment-reconciliation rules, so point-in-time questions ("rent as at today",
+  "rent on 15 March 2025") resolve correctly across a lease, deed of variation and
+  rent review memo.
+- **OCR for scanned documents** — pages with no text layer (the `real-docs`
+  bundle) are detected and OCR'd locally with Tesseract via PyMuPDF, making
+  scanned leases, deeds and title registers searchable and citable (no extra key).
+- **Local, pluggable embeddings** — fastembed (`bge-small-en-v1.5`) runs locally
+  with no API key. Toggle to OpenAI by setting `EMBEDDING_PROVIDER=openai` (plus
+  `OPENAI_API_KEY` and `EMBEDDING_DIM=1536`).
+- **Grounding smoke test** — `just eval` runs a golden-set check over the
+  synthetic docs (answerable questions return verified citations; out-of-corpus
+  questions correctly abstain).
+
+Nothing beyond the provided Anthropic key is required to run the system.
+
+---
+
 ## Setup
 
 ### Prerequisites
