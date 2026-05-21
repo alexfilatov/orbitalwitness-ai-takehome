@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """
-Generate 3 synthetic legal PDF documents using reportlab.
+Generate 5 synthetic legal PDF documents using reportlab.
 
 Documents:
 1. commercial-lease-100-bishopsgate.pdf  (~6-8 pages)
 2. title-report-lot-7.pdf               (~4-5 pages)
 3. environmental-assessment-manchester.pdf (~5-6 pages)
+4. deed-of-variation-100-bishopsgate.pdf (~2-3 pages)
+5. rent-review-memo-100-bishopsgate.pdf  (~1-2 pages)
 """
 
 import os
@@ -650,6 +652,33 @@ def _build_lease():
     story.append(Paragraph("Member: ____________________________", S["body"]))
     story.append(Paragraph("Member: ____________________________", S["body"]))
 
+    story.append(PageBreak())
+    story.append(Paragraph("Schedule 1 — Rights Granted to the Tenant", S["heading1"]))
+    story.append(
+        Paragraph(
+            "The Tenant shall have the following rights in common with the Landlord "
+            "and all others authorised by the Landlord:",
+            S["body"],
+        )
+    )
+    rights = [
+        "(a) The right of access to and egress from the Premises twenty-four (24) "
+        "hours a day, seven (7) days a week, via the common entrances, staircases "
+        "and passenger lifts serving the Premises.",
+        "(b) The right to use the common parts of the Building for their intended "
+        "purposes, including the ground floor reception, lavatories and breakout areas.",
+        "(c) The right to use five (5) designated car parking spaces in the basement "
+        "car park of the Building (spaces B2-01 to B2-05).",
+        "(d) The right to install, maintain, renew and use telecommunications and "
+        "data cabling within the risers and service ducts serving the Premises.",
+        "(e) The right to display the Tenant\'s name on the building directory board "
+        "in the ground floor reception.",
+        "(f) The right of support and protection for the Premises from the remainder "
+        "of the Building.",
+    ]
+    for r in rights:
+        story.append(Paragraph(r, S["body_indent"]))
+
     doc.build(story, onFirstPage=_on_page, onLaterPages=_on_page)
     print(f"  Created: {path}")
 
@@ -1276,6 +1305,376 @@ def _build_environmental():
 
 
 # ===========================================================================
+# DOCUMENT 4 — Deed of Variation
+# ===========================================================================
+
+
+def _build_deed_of_variation():
+    path = os.path.join(OUTPUT_DIR, "deed-of-variation-100-bishopsgate.pdf")
+    doc = SimpleDocTemplate(
+        path,
+        pagesize=A4,
+        topMargin=28 * mm,
+        bottomMargin=25 * mm,
+        leftMargin=25 * mm,
+        rightMargin=25 * mm,
+    )
+
+    def _on_page(canvas, doc):
+        _header_footer(canvas, doc, "Deed of Variation — 100 Bishopsgate", True)
+
+    story = []
+    S = STYLES
+
+    # --- Title page ---
+    story.append(Spacer(1, 70 * mm))
+    story.append(Paragraph("DEED OF VARIATION", S["title"]))
+    story.append(Spacer(1, 10 * mm))
+    story.append(Paragraph("relating to a Lease of", S["center"]))
+    story.append(Spacer(1, 4 * mm))
+    story.append(
+        Paragraph("<b>Floors 8-10, 100 Bishopsgate, London EC2M 1GT</b>", S["center"])
+    )
+    story.append(Spacer(1, 12 * mm))
+    story.append(Paragraph("between", S["center"]))
+    story.append(Spacer(1, 4 * mm))
+    story.append(
+        Paragraph("<b>BISHOPSGATE PROPERTY HOLDINGS LIMITED</b>", S["center"])
+    )
+    story.append(Paragraph("(Landlord)", S["center"]))
+    story.append(Spacer(1, 6 * mm))
+    story.append(Paragraph("and", S["center"]))
+    story.append(Spacer(1, 6 * mm))
+    story.append(Paragraph("<b>MERIDIAN CONSULTING GROUP LLP</b>", S["center"]))
+    story.append(Paragraph("(Tenant)", S["center"]))
+    story.append(Spacer(1, 16 * mm))
+    story.append(Paragraph("Dated 28 June 2024", S["center"]))
+    story.append(Spacer(1, 20 * mm))
+    story.append(
+        Paragraph(
+            "Prepared by Whitfield &amp; Partners LLP, Solicitors<br/>14 Bedford Row, London WC1R 4ED",
+            S["center"],
+        )
+    )
+    story.append(PageBreak())
+
+    # --- Parties ---
+    story.append(Paragraph("Parties", S["heading1"]))
+    story.append(
+        Paragraph(
+            "THIS DEED OF VARIATION is made on 28 June 2024",
+            S["body"],
+        )
+    )
+    story.append(Paragraph("BETWEEN:", S["body"]))
+    story.append(
+        Paragraph(
+            "(1) <b>BISHOPSGATE PROPERTY HOLDINGS LIMITED</b> (Company No. 05198234), whose registered office is at 1 Poultry, London EC2R 8EJ (the <b>\"Landlord\"</b>); and",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "(2) <b>MERIDIAN CONSULTING GROUP LLP</b> (Registration No. OC412987), whose registered office is at 25 Chancery Lane, London WC2A 1PL (the <b>\"Tenant\"</b>).",
+            S["body_indent"],
+        )
+    )
+
+    # --- Recitals ---
+    story.append(Paragraph("Recitals", S["heading1"]))
+    story.append(
+        Paragraph(
+            "(A) By a lease dated 1 January 2024 made between the Landlord (1) and the Tenant (2) (the <b>\"Lease\"</b>), the Landlord demised to the Tenant ALL THOSE premises comprising Floors 8, 9 and 10 of the building known as 100 Bishopsgate, London EC2M 1GT (the <b>\"Premises\"</b>) for a term of fifteen (15) years from and including 1 January 2024 at the Initial Rent of Eight Hundred and Fifty Thousand Pounds (£850,000) per annum and otherwise upon the terms and conditions set out in the Lease.",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "(B) The Landlord and the Tenant have agreed to vary the terms of the Lease in the manner set out in this Deed.",
+            S["body_indent"],
+        )
+    )
+
+    # --- Operative provisions ---
+    story.append(Paragraph("Operative Provisions", S["heading1"]))
+    story.append(
+        Paragraph(
+            "NOW THIS DEED WITNESSES as follows:",
+            S["body"],
+        )
+    )
+
+    # Clause 1 — Definitions
+    story.append(Paragraph("1. Definitions", S["heading2"]))
+    story.append(
+        Paragraph(
+            "1.1 In this Deed, unless the context otherwise requires, the following expressions shall have the meanings set out below:",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "<b>\"the Lease\"</b> means the lease dated 1 January 2024 made between the Landlord (1) and the Tenant (2) relating to the Premises;",
+            S["body_indent2"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "<b>\"the Variation Date\"</b> means 1 July 2024;",
+            S["body_indent2"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "1.2 Expressions defined in the Lease shall, unless otherwise defined in this Deed or the context otherwise requires, have the same meanings in this Deed.",
+            S["body_indent"],
+        )
+    )
+
+    # Clause 2 — Rent Concession
+    story.append(Paragraph("2. Rent Concession", S["heading2"]))
+    story.append(
+        Paragraph(
+            "2.1 Notwithstanding clause 3.1 of the Lease, the parties agree that the rent payable under the Lease shall be a <b>peppercorn (£1) if demanded for the Concession Period from and including 1 July 2024 to and including 30 June 2025</b> (the <b>\"Concession Period\"</b>).",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "2.2 With effect from 1 July 2025, the Initial Rent of Eight Hundred and Fifty Thousand Pounds (£850,000) per annum shall again be payable in accordance with clause 3.1 of the Lease, subject to review in accordance with clause 3.2 of the Lease (as varied by clause 3 of this Deed).",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "2.3 For the avoidance of doubt, the rent concession granted by this clause 2 shall not affect the Tenant's liability to pay service charge, insurance rent or any other sums payable under the Lease, all of which shall remain payable in full throughout the Concession Period.",
+            S["body_indent"],
+        )
+    )
+
+    # Clause 3 — Additional Review Date
+    story.append(Paragraph("3. Additional Review Date", S["heading2"]))
+    story.append(
+        Paragraph(
+            "3.1 The parties agree to insert an <b>additional Review Date of 1 January 2026</b>, on which the rent payable under the Lease shall be reviewed in accordance with the provisions of clause 3.2 of the Lease.",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "3.2 Accordingly, the definition of \"the Review Dates\" in clause 1.1 of the Lease shall be read and construed as if it included 1 January 2026 as a Review Date in addition to the existing Review Dates of 1 January 2029 and 1 January 2034.",
+            S["body_indent"],
+        )
+    )
+
+    # Clause 4 — Additional Rights
+    story.append(Paragraph("4. Additional Rights Granted to the Tenant", S["heading2"]))
+    story.append(
+        Paragraph(
+            "4.1 The Landlord grants to the Tenant the <b>right to display signage</b> bearing the Tenant's name and logo on the exterior façade of the Building at ground and eighth floor levels, subject to the prior written approval of the Landlord to the design, dimensions and method of fixing of such signage (such approval not to be unreasonably withheld or delayed) and subject to the Tenant obtaining all necessary statutory consents.",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "4.2 The Landlord grants to the Tenant the <b>exclusive use of fifteen (15) car parking spaces</b> in the basement of the Building, being spaces numbered B2-15 to B2-29 (inclusive), for the parking of private motor vehicles in connection with the Tenant's use of the Premises.",
+            S["body_indent"],
+        )
+    )
+
+    # Clause 5 — Continuing effect
+    story.append(Paragraph("5. Continuing Effect of the Lease", S["heading2"]))
+    story.append(
+        Paragraph(
+            "5.1 Save as varied by this Deed, the Lease shall remain in full force and effect and the Landlord and the Tenant hereby confirm and ratify all the terms and conditions of the Lease as varied by this Deed.",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "5.2 This Deed shall be read and construed as one with the Lease and references in the Lease to \"this Lease\" shall, where the context so admits, be read as references to the Lease as varied by this Deed.",
+            S["body_indent"],
+        )
+    )
+
+    # --- Execution ---
+    story.append(Spacer(1, 12 * mm))
+    story.append(
+        Paragraph(
+            "IN WITNESS WHEREOF the parties hereto have executed this Deed of Variation as a deed on the date first above written.",
+            S["body"],
+        )
+    )
+    story.append(Spacer(1, 12 * mm))
+    story.append(
+        Paragraph(
+            "EXECUTED as a DEED by<br/>"
+            "<b>BISHOPSGATE PROPERTY HOLDINGS LIMITED</b><br/>"
+            "acting by a director and the company secretary:",
+            S["body"],
+        )
+    )
+    story.append(Spacer(1, 8 * mm))
+    story.append(Paragraph("Director: ____________________________", S["body"]))
+    story.append(Paragraph("Secretary: ____________________________", S["body"]))
+    story.append(Spacer(1, 10 * mm))
+    story.append(
+        Paragraph(
+            "EXECUTED as a DEED by<br/>"
+            "<b>MERIDIAN CONSULTING GROUP LLP</b><br/>"
+            "acting by two members:",
+            S["body"],
+        )
+    )
+    story.append(Spacer(1, 8 * mm))
+    story.append(Paragraph("Member: ____________________________", S["body"]))
+    story.append(Paragraph("Member: ____________________________", S["body"]))
+
+    doc.build(story, onFirstPage=_on_page, onLaterPages=_on_page)
+    print(f"  Created: {path}")
+
+
+# ===========================================================================
+# DOCUMENT 5 — Rent Review Memorandum
+# ===========================================================================
+
+
+def _build_rent_review_memo():
+    path = os.path.join(OUTPUT_DIR, "rent-review-memo-100-bishopsgate.pdf")
+    doc = SimpleDocTemplate(
+        path,
+        pagesize=A4,
+        topMargin=28 * mm,
+        bottomMargin=25 * mm,
+        leftMargin=25 * mm,
+        rightMargin=25 * mm,
+    )
+
+    def _on_page(canvas, doc):
+        _header_footer(canvas, doc, "Rent Review Memorandum — 100 Bishopsgate", True)
+
+    story = []
+    S = STYLES
+
+    # --- Header ---
+    story.append(Spacer(1, 8 * mm))
+    story.append(Paragraph("RENT REVIEW MEMORANDUM", S["title"]))
+    story.append(Spacer(1, 4 * mm))
+    story.append(
+        Paragraph(
+            "relating to <b>Floors 8-10, 100 Bishopsgate, London EC2M 1GT</b>",
+            S["center"],
+        )
+    )
+    story.append(Spacer(1, 4 * mm))
+    story.append(Paragraph("Dated 12 January 2026", S["center"]))
+    story.append(Spacer(1, 6 * mm))
+    story.append(
+        Table(
+            [[""]],
+            colWidths=[A4[0] - 50 * mm],
+            rowHeights=[0.5 * mm],
+            style=TableStyle([("LINEABOVE", (0, 0), (-1, -1), 1, colors.black)]),
+        )
+    )
+    story.append(Spacer(1, 6 * mm))
+
+    # --- Parties ---
+    story.append(Paragraph("Parties", S["heading1"]))
+    story.append(Paragraph("THIS MEMORANDUM is made on 12 January 2026 BETWEEN:", S["body"]))
+    story.append(
+        Paragraph(
+            "(1) <b>BISHOPSGATE PROPERTY HOLDINGS LIMITED</b> (Company No. 05198234), whose registered office is at 1 Poultry, London EC2R 8EJ (the <b>\"Landlord\"</b>); and",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "(2) <b>MERIDIAN CONSULTING GROUP LLP</b> (Registration No. OC412987), whose registered office is at 25 Chancery Lane, London WC2A 1PL (the <b>\"Tenant\"</b>).",
+            S["body_indent"],
+        )
+    )
+
+    # --- Recitals ---
+    story.append(Paragraph("Recitals", S["heading1"]))
+    story.append(
+        Paragraph(
+            "(A) This Memorandum relates to a lease dated 1 January 2024 made between the Landlord (1) and the Tenant (2), as varied by a Deed of Variation dated 28 June 2024 (together, the <b>\"Lease\"</b>), of the premises comprising Floors 8, 9 and 10 of the building known as 100 Bishopsgate, London EC2M 1GT (the <b>\"Premises\"</b>).",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "(B) The Landlord and the Tenant have agreed to record the outcome of the rent review provided for under the Lease in the terms set out below.",
+            S["body_indent"],
+        )
+    )
+
+    # --- Numbered paragraphs ---
+    story.append(Paragraph("It is recorded and agreed as follows", S["heading1"]))
+    story.append(
+        Paragraph(
+            "1. This Memorandum records the rent review of the Premises as at the Review Date of <b>1 January 2026</b>, being the additional Review Date introduced by the Deed of Variation dated 28 June 2024.",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "2. The Landlord and the Tenant have agreed that the open market rent of the Premises as at the Review Date is <b>One Million Seven Hundred and Fifty Thousand Pounds (£1,750,000) per annum exclusive of VAT</b>.",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "3. Accordingly, with effect from <b>1 January 2026</b>, the rent payable under the Lease is <b>£1,750,000 per annum</b>, payable in accordance with the rent provisions of the Lease.",
+            S["body_indent"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "4. Save as recorded herein, the terms of the Lease (as varied) remain unchanged and in full force and effect.",
+            S["body_indent"],
+        )
+    )
+
+    # --- Signature block ---
+    story.append(Spacer(1, 14 * mm))
+    story.append(
+        Paragraph(
+            "Signed for and on behalf of the parties:",
+            S["body"],
+        )
+    )
+    story.append(Spacer(1, 12 * mm))
+    story.append(
+        Paragraph(
+            "SIGNED for and on behalf of<br/>"
+            "<b>BISHOPSGATE PROPERTY HOLDINGS LIMITED</b> (Landlord):",
+            S["body"],
+        )
+    )
+    story.append(Spacer(1, 8 * mm))
+    story.append(Paragraph("Signature: ____________________________", S["body"]))
+    story.append(Paragraph("Name / Position: ____________________________", S["body"]))
+    story.append(Paragraph("Date: ____________________________", S["body"]))
+    story.append(Spacer(1, 10 * mm))
+    story.append(
+        Paragraph(
+            "SIGNED for and on behalf of<br/>"
+            "<b>MERIDIAN CONSULTING GROUP LLP</b> (Tenant):",
+            S["body"],
+        )
+    )
+    story.append(Spacer(1, 8 * mm))
+    story.append(Paragraph("Signature: ____________________________", S["body"]))
+    story.append(Paragraph("Name / Position: ____________________________", S["body"]))
+    story.append(Paragraph("Date: ____________________________", S["body"]))
+
+    doc.build(story, onFirstPage=_on_page, onLaterPages=_on_page)
+    print(f"  Created: {path}")
+
+
+# ===========================================================================
 # Main
 # ===========================================================================
 
@@ -1284,4 +1683,6 @@ if __name__ == "__main__":
     _build_lease()
     _build_title_report()
     _build_environmental()
+    _build_deed_of_variation()
+    _build_rent_review_memo()
     print(f"\nAll documents saved to: {OUTPUT_DIR}")
