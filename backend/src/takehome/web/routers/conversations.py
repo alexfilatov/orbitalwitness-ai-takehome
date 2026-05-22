@@ -48,6 +48,7 @@ class DocumentInfo(BaseModel):
     conversation_id: str
     filename: str
     page_count: int
+    content_hash: str | None = None
     uploaded_at: UtcDatetime
 
     model_config = {"from_attributes": True}
@@ -116,6 +117,7 @@ async def get_conversation_endpoint(
             conversation_id=d.conversation_id,
             filename=d.filename,
             page_count=d.page_count,
+            content_hash=d.content_hash,
             uploaded_at=d.uploaded_at,
         )
         for d in conversation.documents
@@ -147,6 +149,7 @@ async def update_conversation_endpoint(
             conversation_id=d.conversation_id,
             filename=d.filename,
             page_count=d.page_count,
+            content_hash=d.content_hash,
             uploaded_at=d.uploaded_at,
         )
         for d in conversation.documents

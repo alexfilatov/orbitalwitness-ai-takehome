@@ -7,6 +7,7 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import { useConversations } from "./hooks/use-conversations";
 import { useDocuments } from "./hooks/use-document";
 import { useMessages } from "./hooks/use-messages";
+import { sha256 } from "./lib/utils";
 import type { Citation } from "./types";
 
 export default function App() {
@@ -76,23 +77,28 @@ export default function App() {
 	const handleUpload = useCallback(
 		async (files: File[]) => {
 			setUploadNotice(null);
-			// Skip non-PDFs and any duplicate of a document already in the
-			// conversation or repeated within this same drop (matched by name).
-			const present = new Set(documents.map((d) => d.filename.toLowerCase()));
+			// Identity is the SHA-256 of the bytes, not the filename — so the same
+			// file is caught even if renamed, and two different files sharing a name
+			// are still allowed. Skip non-PDFs, anything already in the conversation,
+			// and repeats within this same drop. The backend enforces the same rule.
+			const present = new Set(
+				documents.map((d) => d.content_hash).filter(Boolean) as string[],
+			);
 			const seen = new Set<string>();
 			const skipped: string[] = [];
-			const pdfs = files.filter((f) => {
+			const pdfs: File[] = [];
+			for (const f of files) {
 				const isPdf =
 					f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
-				if (!isPdf) return false;
-				const key = f.name.toLowerCase();
-				if (present.has(key) || seen.has(key)) {
+				if (!isPdf) continue;
+				const hash = await sha256(f);
+				if (present.has(hash) || seen.has(hash)) {
 					skipped.push(f.name);
-					return false;
+					continue;
 				}
-				seen.add(key);
-				return true;
-			});
+				seen.add(hash);
+				pdfs.push(f);
+			}
 			if (skipped.length > 0) {
 				setUploadNotice(`Already added, skipped: ${skipped.join(", ")}`);
 			}

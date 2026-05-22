@@ -28,6 +28,7 @@ class DocumentOut(BaseModel):
     conversation_id: str
     filename: str
     page_count: int
+    content_hash: str | None = None
     uploaded_at: UtcDatetime
 
     model_config = {"from_attributes": True}
@@ -74,6 +75,7 @@ async def upload_document_endpoint(
         conversation_id=document.conversation_id,
         filename=document.filename,
         page_count=document.page_count,
+        content_hash=document.content_hash,
         uploaded_at=document.uploaded_at,
     )
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import os
 import uuid
 from typing import cast
@@ -7,7 +8,7 @@ from typing import cast
 import fitz  # PyMuPDF  # type: ignore[import-untyped]  # no stubs shipped
 import structlog
 from fastapi import UploadFile
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from takehome.config import settings
@@ -35,17 +36,7 @@ async def upload_document(
         if not filename.lower().endswith(".pdf"):
             raise ValueError("Only PDF files are supported.")
 
-    # Reject a document already present in this conversation (same filename).
-    # Keeps the bundle clean and avoids duplicate chunks polluting retrieval.
     original_filename = file.filename or "document.pdf"
-    existing = await session.execute(
-        select(Document.id).where(
-            Document.conversation_id == conversation_id,
-            func.lower(Document.filename) == original_filename.lower(),
-        )
-    )
-    if existing.first() is not None:
-        raise ValueError(f'"{original_filename}" is already in this conversation.')
 
     # Read file content
     content = await file.read()
@@ -54,6 +45,23 @@ async def upload_document(
     if len(content) > settings.max_upload_size:
         raise ValueError(
             f"File too large. Maximum size is {settings.max_upload_size // (1024 * 1024)}MB."
+        )
+
+    # Reject a document already present in this conversation, identified by the
+    # SHA-256 of its bytes — so the same file is caught even if renamed, and two
+    # genuinely different files sharing a name are still allowed. Avoids
+    # duplicate chunks polluting retrieval.
+    content_hash = hashlib.sha256(content).hexdigest()
+    existing = await session.execute(
+        select(Document.filename).where(
+            Document.conversation_id == conversation_id,
+            Document.content_hash == content_hash,
+        )
+    )
+    existing_name = existing.scalars().first()
+    if existing_name is not None:
+        raise ValueError(
+            f'This document is already in the conversation (as "{existing_name}").'
         )
 
     # Generate a unique filename to avoid collisions
@@ -101,6 +109,7 @@ async def upload_document(
         file_path=file_path,
         extracted_text=extracted_text if extracted_text else None,
         page_count=page_count,
+        content_hash=content_hash,
     )
     session.add(document)
     await session.commit()

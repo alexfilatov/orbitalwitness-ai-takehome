@@ -29,6 +29,7 @@ export interface Document {
 	conversation_id: string;
 	filename: string;
 	page_count: number;
+	content_hash?: string | null;
 	uploaded_at: string;
 }
 
