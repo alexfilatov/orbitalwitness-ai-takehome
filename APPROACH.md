@@ -55,23 +55,42 @@ hardening the experience around the two core features:
   rendered as "1h ago"), and an inline confirm/cancel before a conversation is
   deleted.
 
+## Known limitation (found testing `real-docs`)
+
+On the real bundle, "rent as at today" is answered correctly (£1,750,000, cited
+to the rent review memorandum). But "rent on 15 August 2016" is **wrong** — the
+system confidently returns the post-concession rent (£1,361,833) instead of the
+correct answer, *a peppercorn*. Root cause: clause 6.1 of the scanned Deed of
+Variation hand-dates the peppercorn period to "15 August 2016", and that date is
+**handwritten** into the printed deed. Tesseract garbles it at every DPI
+(300–600) because handwriting is a different problem from printed OCR — so the
+agent never connects the concession to the queried date. A **vision model reads
+it correctly** (verified: Claude transcribed "15 August 2016" from the page
+image). Handwritten fill-ins are common in real deeds, so this is a real class
+of failure, not a one-off.
+
 ## Priorities & next steps
 
 Core was the two named features + a golden-set eval, time-boxed to budget; then
 deeper on temporal reconciliation and OCR (central to the real-docs example).
 Highest-value next steps, in order:
 
-1. **Background ingestion with status.** Ingestion is synchronous today —
+1. **Vision-model OCR for scanned pages.** Route low-text-layer / scanned pages
+   through a vision model instead of Tesseract — it reads the handwritten dates
+   and stamps that defeat Tesseract (see limitation above), which directly
+   affects answer accuracy on real documents.
+2. **Background ingestion with status.** Ingestion is synchronous today —
    OCR-ing a large scanned bundle blocks the request. Move it to a job queue
    so the worker stays responsive (the UI's indexing lock is currently
    covering for this).
-2. **Reranking for precision at 12–50 docs.** A cross-encoder rerank over
+3. **Reranking for precision at 12–50 docs.** A cross-encoder rerank over
    hybrid candidates (and/or document routing) keeps the right passage on top
    as the bundle grows — the real scale risk, not latency.
-3. **A real eval harness.** Grow beyond the synthetic golden set: retrieval
+4. **A real eval harness.** Grow beyond the synthetic golden set: retrieval
    recall@k, faithfulness scoring, and runs over `real-docs`.
-4. **Surface conflict & uncertainty.** Flag disagreeing sources and
-   under-supported claims instead of answering smoothly.
+5. **Surface conflict & uncertainty.** Flag disagreeing sources and
+   under-supported claims instead of answering smoothly — the peppercorn miss
+   above was returned with full confidence.
 
 Deliberately deferred (low value at this scope): ANN indexes (brute-force
 pgvector is ample at ≤50 docs), bbox highlight on scanned pages, and real
