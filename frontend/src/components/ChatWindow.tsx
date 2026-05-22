@@ -1,5 +1,11 @@
-import { Loader2 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { Loader2, Upload } from "lucide-react";
+import {
+	type DragEvent,
+	type ReactNode,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import type { Message } from "../types";
 import { ChatInput } from "./ChatInput";
 import { EmptyState } from "./EmptyState";
@@ -14,7 +20,7 @@ interface ChatWindowProps {
 	hasDocument: boolean;
 	conversationId: string | null;
 	onSend: (content: string) => void;
-	onUpload: (file: File) => void;
+	onUpload: (files: File[]) => void;
 	onCitationClick: (citation: import("../types").Citation) => void;
 }
 
@@ -31,6 +37,9 @@ export function ChatWindow({
 	onCitationClick,
 }: ChatWindowProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
+	const [dragging, setDragging] = useState(false);
+	// Count enter/leave so nested children don't flicker the overlay off.
+	const dragDepth = useRef(0);
 
 	// Auto-scroll to bottom when new messages arrive or during streaming
 	const messagesLength = messages.length;
@@ -63,33 +72,79 @@ export function ChatWindow({
 		);
 	}
 
+	const hasFiles = (e: DragEvent) =>
+		Array.from(e.dataTransfer.types).includes("Files");
+
+	const onDragEnter = (e: DragEvent) => {
+		if (!hasFiles(e)) return;
+		e.preventDefault();
+		dragDepth.current += 1;
+		setDragging(true);
+	};
+	const onDragOver = (e: DragEvent) => {
+		if (hasFiles(e)) e.preventDefault();
+	};
+	const onDragLeave = (e: DragEvent) => {
+		if (!hasFiles(e)) return;
+		e.preventDefault();
+		dragDepth.current -= 1;
+		if (dragDepth.current <= 0) {
+			dragDepth.current = 0;
+			setDragging(false);
+		}
+	};
+	const onDrop = (e: DragEvent) => {
+		e.preventDefault();
+		dragDepth.current = 0;
+		setDragging(false);
+		const files = Array.from(e.dataTransfer.files);
+		if (files.length > 0) onUpload(files);
+	};
+
+	// One shell for both the empty and populated states, so drag-and-drop
+	// works anywhere in the chat window regardless of how many docs exist.
+	const shell = (body: ReactNode) => (
+		<div
+			className="relative flex min-h-0 flex-1 flex-col bg-white"
+			onDragEnter={onDragEnter}
+			onDragOver={onDragOver}
+			onDragLeave={onDragLeave}
+			onDrop={onDrop}
+		>
+			{body}
+			<ChatInput onSend={onSend} onUpload={onUpload} disabled={streaming} />
+
+			{dragging && (
+				<div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-neutral-400 bg-white/85 backdrop-blur-sm">
+					<Upload className="mb-3 h-10 w-10 text-neutral-500" />
+					<p className="text-sm font-medium text-neutral-700">
+						Drop PDFs to add them to this conversation
+					</p>
+					<p className="mt-1 text-xs text-neutral-400">One or more files</p>
+				</div>
+			)}
+		</div>
+	);
+
 	// Empty conversation - show upload prompt
 	if (messages.length === 0 && !streaming) {
-		return (
-			<div className="flex min-h-0 flex-1 flex-col bg-white">
-				<div className="flex flex-1 items-center justify-center">
-					{hasDocument ? (
-						<div className="text-center">
-							<p className="text-sm text-neutral-500">
-								Document uploaded. Ask a question to get started.
-							</p>
-						</div>
-					) : (
-						<EmptyState onUpload={onUpload} />
-					)}
-				</div>
-				<ChatInput
-					onSend={onSend}
-					onUpload={onUpload}
-					disabled={streaming}
-					hasDocument={hasDocument}
-				/>
-			</div>
+		return shell(
+			<div className="flex flex-1 items-center justify-center">
+				{hasDocument ? (
+					<div className="text-center">
+						<p className="text-sm text-neutral-500">
+							Document uploaded. Ask a question, or drop in more PDFs.
+						</p>
+					</div>
+				) : (
+					<EmptyState onUpload={onUpload} />
+				)}
+			</div>,
 		);
 	}
 
-	return (
-		<div className="flex min-h-0 flex-1 flex-col bg-white">
+	return shell(
+		<>
 			{error && (
 				<div className="mx-4 mt-2 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-600">
 					{error}
@@ -108,13 +163,6 @@ export function ChatWindow({
 					{streaming && <StreamingBubble content={streamingContent} />}
 				</div>
 			</div>
-
-			<ChatInput
-				onSend={onSend}
-				onUpload={onUpload}
-				disabled={streaming}
-				hasDocument={hasDocument}
-			/>
-		</div>
+		</>,
 	);
 }

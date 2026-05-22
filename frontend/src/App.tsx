@@ -58,9 +58,20 @@ export default function App() {
 	);
 
 	const handleUpload = useCallback(
-		async (file: File) => {
-			const doc = await upload(file);
-			if (doc) {
+		async (files: File[]) => {
+			const pdfs = files.filter(
+				(f) =>
+					f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"),
+			);
+			if (pdfs.length === 0) return;
+			// Upload sequentially: the hook shares one `uploading` flag and the
+			// backend ingests on one DB session, so concurrent uploads would race.
+			let uploaded = false;
+			for (const file of pdfs) {
+				const doc = await upload(file);
+				if (doc) uploaded = true;
+			}
+			if (uploaded) {
 				refreshDocuments();
 				refreshConversations();
 			}
