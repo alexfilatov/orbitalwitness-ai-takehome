@@ -45,6 +45,7 @@ export default function App() {
 		total: number;
 		name: string;
 	} | null>(null);
+	const [uploadNotice, setUploadNotice] = useState<string | null>(null);
 
 	// Every citation across the conversation that points at the active document
 	// — drives highlighting and the "more highlights" pagination markers.
@@ -61,6 +62,7 @@ export default function App() {
 		setActiveCitation(null);
 		setNavOpen(false);
 		setDocOpen(false);
+		setUploadNotice(null);
 	}, [selectedId]);
 
 	const handleSend = useCallback(
@@ -73,10 +75,27 @@ export default function App() {
 
 	const handleUpload = useCallback(
 		async (files: File[]) => {
-			const pdfs = files.filter(
-				(f) =>
-					f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"),
-			);
+			setUploadNotice(null);
+			// Skip non-PDFs and any duplicate of a document already in the
+			// conversation or repeated within this same drop (matched by name).
+			const present = new Set(documents.map((d) => d.filename.toLowerCase()));
+			const seen = new Set<string>();
+			const skipped: string[] = [];
+			const pdfs = files.filter((f) => {
+				const isPdf =
+					f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
+				if (!isPdf) return false;
+				const key = f.name.toLowerCase();
+				if (present.has(key) || seen.has(key)) {
+					skipped.push(f.name);
+					return false;
+				}
+				seen.add(key);
+				return true;
+			});
+			if (skipped.length > 0) {
+				setUploadNotice(`Already added, skipped: ${skipped.join(", ")}`);
+			}
 			if (pdfs.length === 0) return;
 			// Upload sequentially: the hook shares one `uploading` flag and the
 			// backend ingests on one DB session, so concurrent uploads would race.
@@ -95,7 +114,7 @@ export default function App() {
 				refreshConversations();
 			}
 		},
-		[upload, refreshDocuments, refreshConversations],
+		[upload, refreshDocuments, refreshConversations, documents],
 	);
 
 	const handleCreate = useCallback(async () => {
@@ -181,6 +200,7 @@ export default function App() {
 						onUpload={handleUpload}
 						onCitationClick={handleCitationClick}
 						uploadProgress={uploadProgress}
+						uploadNotice={uploadNotice}
 					/>
 				</div>
 

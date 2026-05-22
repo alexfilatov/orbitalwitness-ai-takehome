@@ -23,6 +23,7 @@ interface ChatWindowProps {
 	onUpload: (files: File[]) => void;
 	onCitationClick: (citation: import("../types").Citation) => void;
 	uploadProgress?: { done: number; total: number; name: string } | null;
+	uploadNotice?: string | null;
 }
 
 export function ChatWindow({
@@ -37,6 +38,7 @@ export function ChatWindow({
 	onUpload,
 	onCitationClick,
 	uploadProgress,
+	uploadNotice,
 }: ChatWindowProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const [dragging, setDragging] = useState(false);
@@ -114,6 +116,12 @@ export function ChatWindow({
 			onDrop={onDrop}
 		>
 			{body}
+
+			{uploadNotice && !uploadProgress && (
+				<div className="border-t border-neutral-100 px-4 py-2 text-xs text-amber-700 bg-amber-50">
+					{uploadNotice}
+				</div>
+			)}
 
 			{uploadProgress && (
 				<div className="border-t border-neutral-100 px-4 py-2.5">

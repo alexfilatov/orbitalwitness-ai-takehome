@@ -7,7 +7,7 @@ from typing import cast
 import fitz  # PyMuPDF  # type: ignore[import-untyped]  # no stubs shipped
 import structlog
 from fastapi import UploadFile
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from takehome.config import settings
@@ -35,6 +35,18 @@ async def upload_document(
         if not filename.lower().endswith(".pdf"):
             raise ValueError("Only PDF files are supported.")
 
+    # Reject a document already present in this conversation (same filename).
+    # Keeps the bundle clean and avoids duplicate chunks polluting retrieval.
+    original_filename = file.filename or "document.pdf"
+    existing = await session.execute(
+        select(Document.id).where(
+            Document.conversation_id == conversation_id,
+            func.lower(Document.filename) == original_filename.lower(),
+        )
+    )
+    if existing.first() is not None:
+        raise ValueError(f'"{original_filename}" is already in this conversation.')
+
     # Read file content
     content = await file.read()
 
@@ -45,7 +57,6 @@ async def upload_document(
         )
 
     # Generate a unique filename to avoid collisions
-    original_filename = file.filename or "document.pdf"
     unique_name = f"{uuid.uuid4().hex}_{original_filename}"
     file_path = os.path.join(settings.upload_dir, unique_name)
 
