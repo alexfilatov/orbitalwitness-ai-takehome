@@ -59,9 +59,23 @@ hardening the experience around the two core features:
 
 Core was the two named features + a golden-set eval, time-boxed to budget; then
 deeper on temporal reconciliation and OCR (central to the real-docs example).
-Cut / next: bbox highlight on scanned pages (no text layer to highlight),
-token-level streaming, ANN/GIN indexes for scale, an LLM-judge eval, async
-embedding.
+Highest-value next steps, in order:
+
+1. **Background ingestion with status.** Ingestion is synchronous today —
+   OCR-ing a large scanned bundle blocks the request. Move it to a job queue
+   so the worker stays responsive (the UI's indexing lock is currently
+   covering for this).
+2. **Reranking for precision at 12–50 docs.** A cross-encoder rerank over
+   hybrid candidates (and/or document routing) keeps the right passage on top
+   as the bundle grows — the real scale risk, not latency.
+3. **A real eval harness.** Grow beyond the synthetic golden set: retrieval
+   recall@k, faithfulness scoring, and runs over `real-docs`.
+4. **Surface conflict & uncertainty.** Flag disagreeing sources and
+   under-supported claims instead of answering smoothly.
+
+Deliberately deferred (low value at this scope): ANN indexes (brute-force
+pgvector is ample at ≤50 docs), bbox highlight on scanned pages, and real
+token streaming (today's is simulated).
 
 ## Models & tools
 
