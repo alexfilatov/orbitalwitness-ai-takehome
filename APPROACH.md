@@ -33,6 +33,28 @@ principle: under-cite rather than fabricate.
   fuzzy); unverifiable ones are dropped, then resolved to (document, page) for
   click-to-source highlighting.
 
+## UX & data-integrity polish
+
+A capable legal assistant also has to *feel* trustworthy, so I spent time
+hardening the experience around the two core features:
+
+- **Multi-document workflow** — upload a whole bundle at once via the file
+  picker or by dragging files anywhere onto the chat window; uploads run
+  sequentially with a per-file **"Indexing N of M"** progress bar, and the
+  composer is locked until indexing finishes so you can't query a half-indexed
+  corpus.
+- **Citations that actually navigate** — clicking a citation jumps to the right
+  document *and* page (not page 1), highlights every cited quote on that page,
+  auto-scrolls to the first, and marks the pagination arrows when other pages
+  hold highlights. Repeated citations to the same page collapse into one chip.
+- **Duplicate prevention by content hash** — a document is identified by the
+  SHA-256 of its bytes, not its filename, so the same file is rejected even when
+  renamed (two genuinely different files sharing a name are still allowed);
+  enforced in the backend and pre-filtered client-side.
+- **Smaller correctness touches** — UTC-stamped timestamps (so "just now" isn't
+  rendered as "1h ago"), and an inline confirm/cancel before a conversation is
+  deleted.
+
 ## Priorities & next steps
 
 Core was the two named features + a golden-set eval, time-boxed to budget; then
