@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { MessageSquarePlus, Trash2 } from "lucide-react";
+import { Check, MessageSquarePlus, Trash2, X } from "lucide-react";
+import { useState } from "react";
 import { relativeTime } from "../lib/utils";
 import type { Conversation } from "../types";
 import { Button } from "./ui/button";
@@ -24,6 +25,7 @@ export function ChatSidebar({
 	onDelete,
 	mobileOpen = false,
 }: ChatSidebarProps) {
+	const [confirmingId, setConfirmingId] = useState<string | null>(null);
 	return (
 		<div
 			className={`flex h-full w-[250px] flex-shrink-0 flex-col border-r border-neutral-200 bg-white max-lg:!fixed max-lg:!inset-y-0 max-lg:!left-0 max-lg:!z-40 max-lg:shadow-2xl max-lg:transition-transform max-lg:duration-200 ${
@@ -73,7 +75,10 @@ export function ChatSidebar({
 											? "bg-neutral-100"
 											: "hover:bg-neutral-50"
 									}`}
-									onClick={() => onSelect(conversation.id)}
+									onClick={() => {
+										setConfirmingId(null);
+										onSelect(conversation.id);
+									}}
 								>
 									<div className="min-w-0 flex-1 overflow-hidden">
 										<p className="truncate text-sm font-medium text-neutral-800">
@@ -84,18 +89,48 @@ export function ChatSidebar({
 										</p>
 									</div>
 								</button>
-								<button
-									type="button"
-									aria-label="Delete conversation"
-									title="Delete conversation"
-									className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-neutral-400 opacity-0 transition-opacity hover:bg-neutral-200 hover:text-red-500 focus:opacity-100 group-hover:opacity-100"
-									onClick={(e) => {
-										e.stopPropagation();
-										onDelete(conversation.id);
-									}}
-								>
-									<Trash2 className="h-3.5 w-3.5" />
-								</button>
+								{confirmingId === conversation.id ? (
+									<div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
+										<button
+											type="button"
+											aria-label="Confirm delete"
+											title="Delete permanently"
+											className="rounded p-1 text-white bg-red-500 hover:bg-red-600"
+											onClick={(e) => {
+												e.stopPropagation();
+												onDelete(conversation.id);
+												setConfirmingId(null);
+											}}
+										>
+											<Check className="h-3.5 w-3.5" />
+										</button>
+										<button
+											type="button"
+											aria-label="Cancel delete"
+											title="Cancel"
+											className="rounded p-1 text-neutral-500 hover:bg-neutral-200"
+											onClick={(e) => {
+												e.stopPropagation();
+												setConfirmingId(null);
+											}}
+										>
+											<X className="h-3.5 w-3.5" />
+										</button>
+									</div>
+								) : (
+									<button
+										type="button"
+										aria-label="Delete conversation"
+										title="Delete conversation"
+										className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-neutral-400 opacity-0 transition-opacity hover:bg-neutral-200 hover:text-red-500 focus:opacity-100 group-hover:opacity-100"
+										onClick={(e) => {
+											e.stopPropagation();
+											setConfirmingId(conversation.id);
+										}}
+									>
+										<Trash2 className="h-3.5 w-3.5" />
+									</button>
+								)}
 							</motion.div>
 						))}
 					</AnimatePresence>
