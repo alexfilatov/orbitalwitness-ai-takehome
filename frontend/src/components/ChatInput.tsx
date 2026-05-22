@@ -7,9 +7,16 @@ interface ChatInputProps {
 	onSend: (content: string) => void;
 	onUpload: (files: File[]) => void;
 	disabled: boolean;
+	/** True while documents are being indexed — also blocks new uploads. */
+	busy?: boolean;
 }
 
-export function ChatInput({ onSend, onUpload, disabled }: ChatInputProps) {
+export function ChatInput({
+	onSend,
+	onUpload,
+	disabled,
+	busy = false,
+}: ChatInputProps) {
 	const [value, setValue] = useState("");
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
 	const fileInputRef = useRef<HTMLInputElement>(null);
@@ -65,13 +72,16 @@ export function ChatInput({ onSend, onUpload, disabled }: ChatInputProps) {
 								variant="ghost"
 								size="icon"
 								className="h-8 w-8 flex-shrink-0"
+								disabled={busy}
 								onClick={() => fileInputRef.current?.click()}
 							>
 								<Paperclip className="h-4 w-4 text-neutral-500" />
 							</Button>
 						</div>
 					</TooltipTrigger>
-					<TooltipContent>Attach another PDF</TooltipContent>
+					<TooltipContent>
+						{busy ? "Indexing in progress…" : "Attach another PDF"}
+					</TooltipContent>
 				</Tooltip>
 
 				<input
@@ -89,7 +99,11 @@ export function ChatInput({ onSend, onUpload, disabled }: ChatInputProps) {
 					onChange={(e) => setValue(e.target.value)}
 					onInput={handleInput}
 					onKeyDown={handleKeyDown}
-					placeholder="Ask a question about your document..."
+					placeholder={
+						busy
+							? "Indexing documents…"
+							: "Ask a question about your document..."
+					}
 					rows={1}
 					className="max-h-[200px] min-h-[36px] flex-1 resize-none bg-transparent py-1.5 text-sm text-neutral-800 placeholder-neutral-400 outline-none"
 					disabled={disabled}

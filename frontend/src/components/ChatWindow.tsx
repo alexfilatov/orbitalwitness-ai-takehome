@@ -128,7 +128,7 @@ export function ChatWindow({
 					<div className="mb-1 flex items-center gap-2 text-xs text-neutral-600">
 						<Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-400" />
 						<span className="truncate">
-							Uploading {uploadProgress.done + 1} of {uploadProgress.total} —{" "}
+							Indexing {uploadProgress.done + 1} of {uploadProgress.total} —{" "}
 							{uploadProgress.name}
 						</span>
 					</div>
@@ -140,10 +140,19 @@ export function ChatWindow({
 							}}
 						/>
 					</div>
+					<p className="mt-1 text-[11px] text-neutral-400">
+						Extracting and embedding text — you can ask questions once this
+						finishes.
+					</p>
 				</div>
 			)}
 
-			<ChatInput onSend={onSend} onUpload={onUpload} disabled={streaming} />
+			<ChatInput
+				onSend={onSend}
+				onUpload={onUpload}
+				disabled={streaming || !!uploadProgress}
+				busy={!!uploadProgress}
+			/>
 
 			{dragging && (
 				<div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-neutral-400 bg-white/85 backdrop-blur-sm">

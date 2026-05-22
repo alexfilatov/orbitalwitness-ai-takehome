@@ -9,6 +9,21 @@ interface MessageBubbleProps {
 	onCitationClick?: (citation: Citation) => void;
 }
 
+/** Collapse citations that resolve to the same document+page into one chip —
+ * the model often quotes a page more than once. The full set still drives
+ * per-page highlighting in the viewer. */
+function dedupeByDocumentPage(citations: Citation[]): Citation[] {
+	const seen = new Set<string>();
+	const out: Citation[] = [];
+	for (const c of citations) {
+		const key = `${c.document_id}-${c.page}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		out.push(c);
+	}
+	return out;
+}
+
 export function MessageBubble({
 	message,
 	onCitationClick,
@@ -60,10 +75,10 @@ export function MessageBubble({
 				</div>
 				{message.citations && message.citations.length > 0 && (
 					<div className="mt-2 flex flex-wrap gap-1.5">
-						{message.citations.map((c, i) => (
+						{dedupeByDocumentPage(message.citations).map((c) => (
 							<button
 								type="button"
-								key={`${c.chunk_id}-${i}`}
+								key={`${c.document_id}-${c.page}`}
 								onClick={() => onCitationClick?.(c)}
 								title={c.quote}
 								className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs text-neutral-600 transition-colors hover:border-neutral-300 hover:bg-neutral-100"
