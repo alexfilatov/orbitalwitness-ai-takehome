@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
@@ -12,6 +11,7 @@ from starlette.responses import FileResponse
 from takehome.db.session import get_session
 from takehome.services.conversation import get_conversation
 from takehome.services.document import get_document, upload_document
+from takehome.web.serializers import UtcDatetime
 
 logger = structlog.get_logger()
 
@@ -28,7 +28,7 @@ class DocumentOut(BaseModel):
     conversation_id: str
     filename: str
     page_count: int
-    uploaded_at: datetime
+    uploaded_at: UtcDatetime
 
     model_config = {"from_attributes": True}
 

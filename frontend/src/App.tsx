@@ -1,5 +1,5 @@
 import { FileText, Menu } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChatSidebar } from "./components/ChatSidebar";
 import { ChatWindow } from "./components/ChatWindow";
 import { DocumentViewer } from "./components/DocumentViewer";
@@ -40,6 +40,20 @@ export default function App() {
 	const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
 	const [navOpen, setNavOpen] = useState(false);
 	const [docOpen, setDocOpen] = useState(false);
+	const [uploadProgress, setUploadProgress] = useState<{
+		done: number;
+		total: number;
+		name: string;
+	} | null>(null);
+
+	// Every citation across the conversation that points at the active document
+	// — drives highlighting and the "more highlights" pagination markers.
+	const documentCitations = useMemo(() => {
+		if (!activeId) return [];
+		return messages.flatMap((m) =>
+			(m.citations ?? []).filter((c) => c.document_id === activeId),
+		);
+	}, [messages, activeId]);
 
 	// Reset transient view state when switching conversations.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: reset only on conversation change
@@ -67,9 +81,14 @@ export default function App() {
 			// Upload sequentially: the hook shares one `uploading` flag and the
 			// backend ingests on one DB session, so concurrent uploads would race.
 			let uploaded = false;
-			for (const file of pdfs) {
-				const doc = await upload(file);
-				if (doc) uploaded = true;
+			try {
+				for (const [i, file] of pdfs.entries()) {
+					setUploadProgress({ done: i, total: pdfs.length, name: file.name });
+					const doc = await upload(file);
+					if (doc) uploaded = true;
+				}
+			} finally {
+				setUploadProgress(null);
 			}
 			if (uploaded) {
 				refreshDocuments();
@@ -161,6 +180,7 @@ export default function App() {
 						onSend={handleSend}
 						onUpload={handleUpload}
 						onCitationClick={handleCitationClick}
+						uploadProgress={uploadProgress}
 					/>
 				</div>
 
@@ -178,6 +198,7 @@ export default function App() {
 					activeId={activeId}
 					onSelectDocument={setActiveId}
 					activeCitation={activeCitation}
+					documentCitations={documentCitations}
 					mobileOpen={docOpen}
 					onCloseMobile={() => setDocOpen(false)}
 				/>

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from datetime import datetime
-
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +12,7 @@ from takehome.services.conversation import (
     list_conversations,
     update_conversation,
 )
+from takehome.web.serializers import UtcDatetime
 
 router = APIRouter(prefix="/api/conversations", tags=["conversations"])
 
@@ -26,8 +25,8 @@ router = APIRouter(prefix="/api/conversations", tags=["conversations"])
 class ConversationListItem(BaseModel):
     id: str
     title: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
     has_document: bool
 
     model_config = {"from_attributes": True}
@@ -36,8 +35,8 @@ class ConversationListItem(BaseModel):
 class ConversationDetail(BaseModel):
     id: str
     title: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
     has_document: bool
     documents: list[DocumentInfo] = []
 
@@ -49,7 +48,7 @@ class DocumentInfo(BaseModel):
     conversation_id: str
     filename: str
     page_count: int
-    uploaded_at: datetime
+    uploaded_at: UtcDatetime
 
     model_config = {"from_attributes": True}
 

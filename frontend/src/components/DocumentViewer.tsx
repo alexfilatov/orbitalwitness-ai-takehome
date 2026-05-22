@@ -21,6 +21,9 @@ interface DocumentViewerProps {
 	activeId: string | null;
 	onSelectDocument: (id: string) => void;
 	activeCitation: Citation | null;
+	/** All citations for the active document — used to highlight every cited
+	 * quote on the current page and to flag pages that hold other highlights. */
+	documentCitations?: Citation[];
 	mobileOpen?: boolean;
 	onCloseMobile?: () => void;
 }
@@ -34,6 +37,7 @@ export function DocumentViewer({
 	activeId,
 	onSelectDocument,
 	activeCitation,
+	documentCitations = [],
 	mobileOpen = false,
 	onCloseMobile,
 }: DocumentViewerProps) {
@@ -44,41 +48,80 @@ export function DocumentViewer({
 	const [width, setWidth] = useState(DEFAULT_WIDTH);
 	const [dragging, setDragging] = useState(false);
 	const containerRef = useRef<HTMLDivElement>(null);
+	const scrollRef = useRef<HTMLDivElement>(null);
 
 	const activeDocument = useMemo(
 		() => documents.find((d) => d.id === activeId) ?? null,
 		[documents, activeId],
 	);
 
+	// Reset the PDF view when the active document changes. Land on the cited
+	// page if the active citation belongs to this document, otherwise page 1.
+	// (Both this and the citation effect below derive the page from the same
+	// citation, so they agree instead of racing — the previous bug landed
+	// cross-document citations on page 1.)
+	// biome-ignore lint/correctness/useExhaustiveDependencies: re-run only when the active document changes
+	useEffect(() => {
+		setNumPages(0);
+		setPdfLoading(true);
+		setCurrentPage(
+			activeCitation && activeCitation.document_id === activeId
+				? activeCitation.page
+				: 1,
+		);
+	}, [activeId]);
+
+	// Clicking another citation within the already-active document: jump page
+	// without reloading the PDF.
 	useEffect(() => {
 		if (activeCitation && activeCitation.document_id === activeId) {
 			setCurrentPage(activeCitation.page);
 		}
 	}, [activeCitation, activeId]);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: reset viewer state whenever the active document changes
-	useEffect(() => {
-		setCurrentPage(1);
-		setNumPages(0);
-		setPdfLoading(true);
-	}, [activeId]);
+	// Every cited quote that lives on the page currently shown.
+	const pageHighlights = useMemo(
+		() =>
+			documentCitations
+				.filter((c) => c.page === currentPage)
+				.map((c) => normalize(c.quote))
+				.filter((q) => q.length > 0),
+		[documentCitations, currentPage],
+	);
 
-	const highlightQuote =
-		activeCitation && activeCitation.document_id === activeId
-			? normalize(activeCitation.quote)
-			: null;
+	// Pages (other than the current one) that contain highlights, so we can
+	// flag the pagination arrows pointing toward them.
+	const highlightPages = useMemo(
+		() => new Set(documentCitations.map((c) => c.page)),
+		[documentCitations],
+	);
+	const hasHighlightAbove = useMemo(
+		() => [...highlightPages].some((p) => p < currentPage),
+		[highlightPages, currentPage],
+	);
+	const hasHighlightBelow = useMemo(
+		() => [...highlightPages].some((p) => p > currentPage),
+		[highlightPages, currentPage],
+	);
 
 	const customTextRenderer = useCallback(
 		({ str }: { str: string }) => {
-			if (!highlightQuote || !str.trim()) return str;
+			if (pageHighlights.length === 0 || !str.trim()) return str;
 			const piece = normalize(str);
-			if (piece.length > 2 && highlightQuote.includes(piece)) {
+			if (piece.length > 2 && pageHighlights.some((h) => h.includes(piece))) {
 				return `<mark class="bg-yellow-200">${str}</mark>`;
 			}
 			return str;
 		},
-		[highlightQuote],
+		[pageHighlights],
 	);
+
+	// After the text layer renders (and our <mark>s exist), scroll the first
+	// highlight into view so the user doesn't have to hunt for it.
+	const scrollToFirstHighlight = useCallback(() => {
+		const mark = scrollRef.current?.querySelector("mark");
+		mark?.scrollIntoView({ block: "center", behavior: "smooth" });
+	}, []);
 
 	const handleMouseDown = useCallback(
 		(e: React.MouseEvent) => {
@@ -178,7 +221,7 @@ export function DocumentViewer({
 				)}
 			</div>
 
-			<div className="flex-1 overflow-y-auto p-4">
+			<div ref={scrollRef} className="flex-1 overflow-y-auto p-4">
 				{pdfError && (
 					<div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
 						{pdfError}
@@ -208,6 +251,7 @@ export function DocumentViewer({
 							pageNumber={currentPage}
 							width={pdfPageWidth}
 							customTextRenderer={customTextRenderer}
+							onRenderTextLayerSuccess={scrollToFirstHighlight}
 							loading={
 								<div className="flex items-center justify-center py-12">
 									<Loader2 className="h-5 w-5 animate-spin text-neutral-300" />
@@ -223,7 +267,14 @@ export function DocumentViewer({
 					<Button
 						variant="ghost"
 						size="icon"
-						className="h-7 w-7"
+						title={
+							hasHighlightAbove ? "More highlights on earlier pages" : undefined
+						}
+						className={`h-7 w-7 ${
+							hasHighlightAbove
+								? "bg-yellow-200 ring-1 ring-yellow-400 hover:bg-yellow-300"
+								: ""
+						}`}
 						disabled={currentPage <= 1}
 						onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
 					>
@@ -235,7 +286,14 @@ export function DocumentViewer({
 					<Button
 						variant="ghost"
 						size="icon"
-						className="h-7 w-7"
+						title={
+							hasHighlightBelow ? "More highlights on later pages" : undefined
+						}
+						className={`h-7 w-7 ${
+							hasHighlightBelow
+								? "bg-yellow-200 ring-1 ring-yellow-400 hover:bg-yellow-300"
+								: ""
+						}`}
 						disabled={currentPage >= numPages}
 						onClick={() => setCurrentPage((p) => Math.min(numPages, p + 1))}
 					>

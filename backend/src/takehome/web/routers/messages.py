@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
-from datetime import datetime
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException
@@ -16,6 +15,7 @@ from takehome.db.session import get_session
 from takehome.services.conversation import get_conversation, update_conversation
 from takehome.services.llm import generate_title
 from takehome.services.qa import answer_question
+from takehome.web.serializers import UtcDatetime, _to_utc_iso
 
 logger = structlog.get_logger()
 
@@ -34,7 +34,7 @@ class MessageOut(BaseModel):
     content: str
     sources_cited: int
     citations: list[dict[str, object]] = []
-    created_at: datetime
+    created_at: UtcDatetime
 
     model_config = {"from_attributes": True}
 
@@ -176,7 +176,7 @@ async def send_message(
                 except Exception:
                     logger.exception("Failed to generate title", conversation_id=conversation_id)
 
-            yield f"data: {json.dumps({'type': 'message', 'message': {'id': assistant_message.id, 'conversation_id': assistant_message.conversation_id, 'role': assistant_message.role, 'content': assistant_message.content, 'sources_cited': assistant_message.sources_cited, 'citations': assistant_message.citations, 'created_at': assistant_message.created_at.isoformat()}})}\n\n"
+            yield f"data: {json.dumps({'type': 'message', 'message': {'id': assistant_message.id, 'conversation_id': assistant_message.conversation_id, 'role': assistant_message.role, 'content': assistant_message.content, 'sources_cited': assistant_message.sources_cited, 'citations': assistant_message.citations, 'created_at': _to_utc_iso(assistant_message.created_at)}})}\n\n"
             yield f"data: {json.dumps({'type': 'done', 'sources_cited': len(citations), 'message_id': assistant_message.id})}\n\n"
 
     return StreamingResponse(

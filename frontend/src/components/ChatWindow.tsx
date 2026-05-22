@@ -22,6 +22,7 @@ interface ChatWindowProps {
 	onSend: (content: string) => void;
 	onUpload: (files: File[]) => void;
 	onCitationClick: (citation: import("../types").Citation) => void;
+	uploadProgress?: { done: number; total: number; name: string } | null;
 }
 
 export function ChatWindow({
@@ -35,6 +36,7 @@ export function ChatWindow({
 	onSend,
 	onUpload,
 	onCitationClick,
+	uploadProgress,
 }: ChatWindowProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const [dragging, setDragging] = useState(false);
@@ -112,6 +114,27 @@ export function ChatWindow({
 			onDrop={onDrop}
 		>
 			{body}
+
+			{uploadProgress && (
+				<div className="border-t border-neutral-100 px-4 py-2.5">
+					<div className="mb-1 flex items-center gap-2 text-xs text-neutral-600">
+						<Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-400" />
+						<span className="truncate">
+							Uploading {uploadProgress.done + 1} of {uploadProgress.total} —{" "}
+							{uploadProgress.name}
+						</span>
+					</div>
+					<div className="h-1 w-full overflow-hidden rounded-full bg-neutral-100">
+						<div
+							className="h-full rounded-full bg-neutral-700 transition-all"
+							style={{
+								width: `${(uploadProgress.done / uploadProgress.total) * 100}%`,
+							}}
+						/>
+					</div>
+				</div>
+			)}
+
 			<ChatInput onSend={onSend} onUpload={onUpload} disabled={streaming} />
 
 			{dragging && (
